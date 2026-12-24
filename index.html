@@ -679,12 +679,90 @@
     grid-template-columns: 1fr 1fr;
     gap: 4px;
   }
-  .gallery-item img {
+.gallery-item img {
     width: 100%;
     aspect-ratio: 1/1;
     object-fit: cover;
     border-radius: 8px;
     display: block;
+    cursor: zoom-in;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .gallery-item img:hover {
+    transform: scale(1.03);
+    box-shadow: 0 4px 10px rgba(60, 42, 33, 0.18);
+  }
+  .gallery-item img:active {
+    transform: scale(0.97);
+  }
+  #photoLightbox {
+    z-index: 95;
+    background: rgba(26, 18, 14, 0.82);
+  }
+  .lightbox-card {
+    background: var(--paper);
+    border-radius: 24px;
+    padding: 16px 16px 18px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow-y: auto;
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    transform: scale(0.92);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #photoLightbox.open .lightbox-card { transform: scale(1); }
+  .lightbox-img-wrap {
+    margin-top: 26px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--cream-deep);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lightbox-img-wrap img {
+    width: 100%;
+    max-height: 68vh;
+    object-fit: contain;
+    display: block;
+  }
+  .lightbox-caption {
+    margin-top: 12px;
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: var(--cocoa);
+  }
+  .lightbox-sub {
+    margin-top: 3px;
+    font-size: 0.84rem;
+    color: var(--cocoa-soft);
+  }
+  .lightbox-tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .lb-tab {
+    border: 1px solid var(--border);
+    background: var(--cream);
+    color: var(--cocoa);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .lb-tab.active {
+    background: var(--pine);
+    color: #fff;
+    border-color: var(--pine);
   }
   .gallery-item.single img { aspect-ratio: 1/1; }
   .gallery-name {
@@ -847,6 +925,20 @@
     <div class="modal-actions" style="margin-top:18px;">
       <button type="button" class="btn btn-ghost" id="closeGalleryFooterBtn" style="max-width:200px;">返回</button>
     </div>
+  </div>
+</div>
+
+
+<!-- PHOTO LIGHTBOX MODAL -->
+<div id="photoLightbox" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="lightboxCaption">
+  <div class="lightbox-card">
+    <button type="button" class="close-x" id="closeLightboxBtn" aria-label="關閉">×</button>
+    <div class="lightbox-img-wrap">
+      <img id="lightboxImg" src="" alt="放大照片" />
+    </div>
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+    <div class="lightbox-sub" id="lightboxSub"></div>
+    <div class="lightbox-tabs" id="lightboxTabs"></div>
   </div>
 </div>
 
@@ -1120,20 +1212,67 @@ function showResultModal(isWin, triesUsed) {
   resultModal.classList.add('open');
 }
 
+const photoLightbox = document.getElementById('photoLightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+const lightboxCaption = document.getElementById('lightboxCaption');
+const lightboxSub = document.getElementById('lightboxSub');
+const lightboxTabs = document.getElementById('lightboxTabs');
+const closeLightboxBtn = document.getElementById('closeLightboxBtn');
+
+function openLightbox(student, startKind) {
+  const slides = [
+    { key: 'toast', label: '吐司作品', src: student.toast },
+    { key: 'portrait', label: '本人合照', src: student.portrait },
+  ];
+  if (student.extraToast) {
+    slides.push({ key: 'extra', label: '第二片作品', src: student.extraToast });
+  }
+  const render = (key) => {
+    const active = slides.find(x => x.key === key) || slides[0];
+    lightboxImg.src = active.src;
+    lightboxImg.alt = `${student.seat} ${student.name} ${active.label}`;
+    lightboxCaption.textContent = `${student.seat} ${student.name}`;
+    lightboxSub.textContent = active.label;
+    lightboxTabs.innerHTML = '';
+    slides.forEach(sl => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lb-tab' + (sl.key === active.key ? ' active' : '');
+      btn.textContent = sl.label;
+      btn.addEventListener('click', () => render(sl.key));
+      lightboxTabs.appendChild(btn);
+    });
+  };
+  render(startKind);
+  photoLightbox.classList.add('open');
+}
+
+function closeLightbox() {
+  photoLightbox.classList.remove('open');
+}
+
+closeLightboxBtn.addEventListener('click', closeLightbox);
+photoLightbox.addEventListener('click', (e) => { if (e.target === photoLightbox) closeLightbox(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && photoLightbox.classList.contains('open')) closeLightbox();
+});
+
 function openGallery() {
   galleryTitle.textContent = '608 班・聖誕吐司作品牆';
-  gallerySub.textContent = '每一片吐司都是孩子滿滿的創意與聖誕祝福 🎁';
+  gallerySub.textContent = '輕點任意照片都可以放大欣賞喔 🎁';
   galleryGrid.innerHTML = '';
   STUDENTS.forEach(s => {
     const el = document.createElement('div');
     el.className = 'gallery-item';
     el.innerHTML = `
       <div class="pair">
-        <img src="${s.toast}" alt="${s.name} 吐司" loading="lazy" />
-        <img src="${s.portrait}" alt="${s.name} 合照" loading="lazy" />
+        <img src="${s.toast}" alt="${s.name} 吐司" loading="lazy" data-kind="toast" />
+        <img src="${s.portrait}" alt="${s.name} 合照" loading="lazy" data-kind="portrait" />
       </div>
       <div class="gallery-name">${s.seat} ${s.name}</div>
     `;
+    el.querySelector('[data-kind="toast"]').addEventListener('click', () => openLightbox(s, 'toast'));
+    el.querySelector('[data-kind="portrait"]').addEventListener('click', () => openLightbox(s, 'portrait'));
     galleryGrid.appendChild(el);
   });
   galleryModal.classList.add('open');
